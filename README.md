@@ -1,5 +1,9 @@
 # Rollback-first release gate lab
 
+![Visual overview: Rollback-first release governance; 19 unique tests; 1 successful hosted CI jobs](docs/showcase.svg)
+
+**Start here:** [Engineering case study](CASE-STUDY.md) · [Verified hosted CI run](https://github.com/fadyy2k/rollback-first-release-gate-lab/actions/runs/52964131832)
+
 ## Start here: engineering case study
 
 [**Read the rollback-first release governance case study →**](CASE-STUDY.md)
