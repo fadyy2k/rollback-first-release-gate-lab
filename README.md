@@ -1,0 +1,68 @@
+# Rollback-first release gate lab
+
+## Start here: engineering case study
+
+[**Read the rollback-first release governance case study →**](CASE-STUDY.md)
+
+The case study describes an anonymized, real engineering practice: independent release validation, evidence review and a separate operational decision. It explains the problem, engineering leadership decisions, architecture pattern, validation methodology and tradeoffs.
+
+This repository implements a **new, entirely synthetic reference lab**, not a copy of an enterprise system. It answers a narrow question: can a candidate be considered for release after independently reviewing evidence and a rollback rehearsal? All source, artifacts, findings and people are invented weather-display fixtures. No organization-specific code, data, configuration or real service is represented. No deploy operation exists.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    A[Fixture generator] --> B[Manifest: revision + file digests]
+    R[Externally retained evidence pin] --> C[Read-only gate evaluator]
+    B --> C
+    C --> D{Evidence + policy gates}
+    D -->|Fail| F[Blocked]
+    D -->|Pass| G[CI green: awaiting approval]
+    H[Separate review record] --> I{Exact pin, revision, reviewer, expiry}
+    G --> I
+    I -->|Invalid| G
+    I -->|Valid| J[Eligible for simulation only]
+```
+
+## Reproduce
+
+Python 3.10+, no packages, network, accounts or credentials necessary. Run from this directory:
+
+```bash
+python -B -m unittest discover -s tests -v
+python -B demo.py
+```
+
+Expected demo lines:
+
+```text
+PASS: AWAITING_APPROVAL (exit 0)
+PASS: ELIGIBLE_SIMULATION_ONLY (exit 0)
+FAIL: BLOCKED (exit 2)
+FAIL: BLOCKED (exit 2)
+DEMO PASS: no deployment performed.
+```
+
+Or inspect individual evidence:
+
+```bash
+PIN=$(python -B fixtures.py .evidence)
+python -B gate.py .evidence --pin "$PIN" --revision demo-river-2 --at 2030-01-03T12:00:00Z
+```
+
+The fixed date is deliberate: a deterministic sample lets the tests exercise expiration repeatably. Use a trusted wall clock and retain the manifest pin outside the candidate's writable location in an actual system. The CLI exits 0 for green technical checks, never for release authorization; examine its separate release field for the simulated review status.
+
+## What the checks do
+
+- Canonical manifest SHA-256 pinned externally and exact hash verification of every required evidence file.
+- Source digest and revision binding for the artifact; test receipt bound to that artifact digest and revision; required case set must be complete, all PASS.
+- Exact fixture-only configuration policy; network and debugging disabled.
+- Synthetic source findings default to deny. Only a single, exact content fingerprint match for an allowlisted INFO rule can be waived, with candidate revision, independent reviewer, written reason and a maximum seven-day window.
+- Compare a rollback receipt's candidate/target digests and reconstructed baseline content; require a passing health receipt. This is a simulated artifact rehearsal, not a real restore.
+- Human review record independently binds the exact revision and manifest pin, decision, reviewer and expiry. A blocked CI result cannot become eligible via approval.
+
+See [ADR-001](ADR-001.md) for decisions and limitations. The tests deliberately construct invalid evidence; a green test suite means the rejection paths behave as expected.
+
+## Boundary and future work
+
+The fixture generator creates illustrative receipts rather than running a source scanner, compiling a real artifact, exercising a real service or restoring a database. SHA-256 detects changes only if an external pin is trusted; it is not a signature, access control or trusted timestamp. Approval records are plain JSON, not authenticated identities. This lab does not provide tamper-proof storage, deployment, runtime controls, real rollback proof, or production accreditation. Next steps for a real system would be authenticated builder/test attestations, signed review with RBAC, independently controlled append-only evidence, real staged rollback rehearsal, and separation of deployment credentials from CI.
