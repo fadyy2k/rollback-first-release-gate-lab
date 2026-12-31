@@ -98,13 +98,23 @@ The code in this repository is a newly constructed **synthetic demonstration** o
 | Recovery rehearsal | Candidate/target digest comparison and verification of a fictional reconstructed baseline and health receipt |
 | Separate authorization | Technical PASS produces awaiting-approval; a separately bound synthetic review changes the result to simulation eligibility only |
 
-Run the tests and demonstration using Python's standard library:
+### Independently authored v2 extension
+
+The reference lab now includes durable SQLite review history, candidate supersession, request
+idempotency, role-labelled validation/recovery/approval and expiration checks. It also executes
+a real backup and isolated recovery of a generated two-row SQLite fixture (including intentional
+corruption and missing-row faults). These features are newly implemented portfolio demonstrations;
+they do not describe the employer's control plane or production data. See the
+[operator runbook](docs/OPERATIONS.md) and [ADR-002](docs/ADR-002.md).
+
+Run the tests and demonstrations using Python's standard library:
 
 ```bash
 python -B -m unittest discover -s tests -v
 python -B demo.py
+python -B workflow_demo.py
 ```
 
 The verified local demo shows a technically green candidate waiting for approval, a separately reviewed candidate eligible for simulation, a tampered bundle blocked and a newly sealed but policy-violating bundle also blocked.
 
-**Limits:** The demo is not a scanner, production deployment system, real recovery test or authenticated approval system. The real-world pattern requires signed or authenticated evidence, independently controlled storage and access, trusted time, genuine recovery rehearsals and operational approval. See the [README](README.md) and [ADR](ADR-001.md).
+**Limits:** The demo is not a scanner, production deployment system, production or candidate-software recovery test, or authenticated approval system. The implemented SQLite recovery exercise is confined to generated local data. The real-world pattern requires signed or authenticated evidence, independently controlled storage and access, trusted time, genuine recovery rehearsals and operational approval. See the [README](README.md) and [ADR](ADR-001.md).

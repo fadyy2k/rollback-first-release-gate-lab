@@ -22,7 +22,7 @@ def canonical(obj):
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
 
 
-def json_load(path):
+def parse_json(data):
     def unique(pairs):
         result = {}
         for key, value in pairs:
@@ -30,7 +30,24 @@ def json_load(path):
                 raise ValueError(f"duplicate JSON key: {key}")
             result[key] = value
         return result
-    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique)
+    def reject_constant(value):
+        raise ValueError("non-finite JSON number")
+    return json.loads(data.decode("utf-8"), object_pairs_hook=unique, parse_constant=reject_constant)
+
+
+def read_regular(path):
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("regular file required")
+    # Bound input size, even when a file grows after its initial size check.
+    with path.open("rb") as stream:
+        data = stream.read(1024 * 1024 + 1)
+    if len(data) > 1024 * 1024:
+        raise ValueError("oversized evidence file")
+    return data
+
+
+def json_load(path):
+    return parse_json(read_regular(path))
 
 
 def fingerprint(finding):
@@ -51,22 +68,31 @@ def verify(bundle, expected_pin, expected_revision, at, approval=None):
         return bool(value)
 
     try:
+        if bundle.is_symlink() or not bundle.is_dir():
+            raise ValueError("regular bundle directory required")
         manifest = json_load(bundle / "manifest.json")
         pin = sha(canonical(manifest))
         out["evidence_pin"] = pin
-        valid = (manifest["schema"] == 1 and manifest["revision"] == expected_revision
+        valid = (type(manifest["schema"]) is int and manifest["schema"] == 1 and manifest["revision"] == expected_revision
                  and isinstance(expected_pin, str) and HEX.fullmatch(expected_pin)
                  and pin == expected_pin and set(manifest["files"]) == FILES)
         if not check("immutable_evidence", valid):
             return out
+        out["author"] = manifest["author"]
+        contents = {}
         for filename, digest in manifest["files"].items():
             path = bundle / filename
-            if path.is_symlink() or not path.is_file() or sha(path.read_bytes()) != digest:
+            try:
+                contents[filename] = read_regular(path)
+            except (OSError, ValueError):
+                check("file_digests", False)
+                return out
+            if sha(contents[filename]) != digest:
                 check("file_digests", False)
                 return out
         check("file_digests", True)
         def load(name):
-            return json_load(bundle / name)
+            return parse_json(contents[name])
         artifact = load("artifact.json")
         revision = manifest["revision"]
         digest = manifest["files"]["artifact.json"]
